@@ -1,20 +1,45 @@
-import React, { useState } from 'react';
-import { TextField, Button } from '@mui/material';
+'use client';
+
+import { useState, type FormEvent } from 'react';
+import { Alert, Button, Stack, TextField } from '@mui/material';
+import { useAuth } from '@/context/AuthContext';
 
 export default function LoginForm() {
+  const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log({ email, password });
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const user = login(email, password);
+    setError(user ? null : 'Invalid email or password.');
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <TextField label="Email" value={email} onChange={e => setEmail(e.target.value)} />
-      <TextField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} />
-      <Button type="submit" variant="contained">Login</Button>
-    </form>
+    <Stack component="form" onSubmit={handleSubmit} noValidate spacing={2}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Email"
+        type="email"
+        autoComplete="username"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        required
+        fullWidth
+      />
+      <TextField
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+        fullWidth
+      />
+      <Button type="submit" variant="contained" size="large">
+        Log in
+      </Button>
+    </Stack>
   );
 }
