@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  createInvoice,
   createProject,
   deleteProject,
   getInvoices,
   getProjects,
+  issueInvoice,
   payInvoice,
   updateProject,
 } from '@/services/mockApi';
+import { toDraftInvoices, toProjectInput, type ProposalDraft } from '@/features/ai/proposalDraft';
 import type { Invoice, Project, ProjectInput } from './types';
 
 export function useDashboardData() {
@@ -59,6 +62,25 @@ export function useDashboardData() {
       },
       payInvoice: async (id: string) => {
         await payInvoice(id);
+        await reload();
+      },
+      issueInvoice: async (id: string) => {
+        await issueInvoice(id);
+        await reload();
+      },
+      /** Creates the project, then one draft invoice per milestone. */
+      createFromProposal: async (draft: ProposalDraft, today: Date) => {
+        const project = await createProject(toProjectInput(draft, today));
+        try {
+          for (const invoice of toDraftInvoices(draft, project.id, today)) {
+            await createInvoice(invoice);
+          }
+        } catch (error) {
+          await reload();
+          throw new Error(
+            `The project was created, but drafting invoices failed: ${error instanceof Error ? error.message : 'unknown error'}. Check the invoices table.`,
+          );
+        }
         await reload();
       },
     }),

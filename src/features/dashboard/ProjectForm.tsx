@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Alert, Button, DialogActions, DialogContent, MenuItem, Stack, TextField } from '@mui/material';
 import type { Project, ProjectInput, ProjectStatus } from './types';
 import { PROJECT_STATUS_LABELS, errorMessage } from './format';
+import { firstIssue, projectInputSchema } from './schemas';
 
 type Props = {
   project?: Project;
@@ -23,15 +24,21 @@ export default function ProjectForm({ project, onSubmit, onCancel }: Props) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const amount = Number(budget);
-    if (!name.trim() || !client.trim() || !dueDate || budget === '' || !Number.isFinite(amount) || amount < 0) {
-      setError('Fill in every field with a non-negative budget.');
+    const parsed = projectInputSchema.safeParse({
+      name,
+      client,
+      budget: budget.trim() === '' ? Number.NaN : Number(budget),
+      dueDate,
+      status,
+    });
+    if (!parsed.success) {
+      setError(firstIssue(parsed.error));
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      await onSubmit({ name: name.trim(), client: client.trim(), budget: amount, dueDate, status });
+      await onSubmit(parsed.data);
     } catch (err) {
       setError(errorMessage(err));
       setSaving(false);

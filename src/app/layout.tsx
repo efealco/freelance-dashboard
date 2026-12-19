@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import InitColorSchemeScript from '@mui/material/InitColorSchemeScript';
 import { Geist, Geist_Mono } from 'next/font/google';
 import Providers from './Providers';
 import './globals.css';
@@ -16,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Freelance Dashboard',
   description:
-    'Demo dashboard for freelancers: projects, invoices and mock payments.',
+    'Freelance dashboard demo: projects, invoices, mock payments and AI proposal, reminder and client-portal assistants.',
 };
 
 export default function RootLayout({
@@ -25,8 +26,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+        <InitColorSchemeScript attribute="class" />
         <Providers>{children}</Providers>
       </body>
     </html>

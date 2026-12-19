@@ -13,7 +13,8 @@ export type Project = {
 
 export type ProjectInput = Omit<Project, 'id'>;
 
-export type InvoiceStatus = 'unpaid' | 'paid';
+/** Drafts are visible to the freelancer only and cannot be paid. */
+export type InvoiceStatus = 'draft' | 'unpaid' | 'paid';
 
 export type Invoice = {
   id: string;
@@ -24,3 +25,5 @@ export type Invoice = {
   /** ISO date (YYYY-MM-DD). */
   issuedOn: string;
 };
+
+export type InvoiceInput = Omit<Invoice, 'id'>;

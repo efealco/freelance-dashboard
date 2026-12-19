@@ -1,7 +1,10 @@
 'use client';
 
-import { Alert, AppBar, Box, Button, Chip, CircularProgress, Container, Paper, Stack, Toolbar, Typography } from '@mui/material';
-import { useAuth } from '@/context/AuthContext';
+import { useState } from 'react';
+import { Alert, Box, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
+import AppHeader from '@/components/AppHeader';
+import ClientPortalAssistant from '@/features/ai/ClientPortalAssistant';
+import ProposalWriter from '@/features/ai/ProposalWriter';
 import type { User } from '@/features/auth/mockUsers';
 import InvoicesPanel from './InvoicesPanel';
 import ProjectsPanel from './ProjectsPanel';
@@ -11,18 +14,36 @@ import { useDashboardData } from './useDashboardData';
 type Props = { user: User };
 
 export default function Dashboard({ user }: Props) {
-  const { logout } = useAuth();
-  const { projects, invoices, loading, loadError, saveProject, removeProject, payInvoice } = useDashboardData();
+  const {
+    projects,
+    invoices,
+    loading,
+    loadError,
+    saveProject,
+    removeProject,
+    payInvoice,
+    issueInvoice,
+    createFromProposal,
+  } = useDashboardData();
+  const [now] = useState(() => new Date());
   const isFreelancer = user.role === 'freelancer';
 
-  const active = projects.filter((project) => project.status === 'active').length;
-  const pipeline = projects
+  // Clients only see their own organisation's projects and issued invoices.
+  // The portal assistant applies the same rule on its own (see src/ai/portal.ts).
+  const visibleProjects = isFreelancer ? projects : projects.filter((project) => project.client === user.name);
+  const visibleProjectIds = new Set(visibleProjects.map((project) => project.id));
+  const visibleInvoices = invoices
+    .filter((invoice) => visibleProjectIds.has(invoice.projectId))
+    .filter((invoice) => isFreelancer || invoice.status !== 'draft');
+
+  const active = visibleProjects.filter((project) => project.status === 'active').length;
+  const pipeline = visibleProjects
     .filter((project) => project.status === 'lead')
     .reduce((sum, project) => sum + project.budget, 0);
-  const outstanding = invoices
+  const outstanding = visibleInvoices
     .filter((invoice) => invoice.status === 'unpaid')
     .reduce((sum, invoice) => sum + invoice.amount, 0);
-  const collected = invoices
+  const collected = visibleInvoices
     .filter((invoice) => invoice.status === 'paid')
     .reduce((sum, invoice) => sum + invoice.amount, 0);
 
@@ -35,19 +56,9 @@ export default function Dashboard({ user }: Props) {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      <AppBar position="static" elevation={0}>
-        <Toolbar sx={{ gap: 2 }}>
-          <Typography variant="h6" component="h1" sx={{ flexGrow: 1 }}>
-            Freelance Dashboard
-          </Typography>
-          <Chip label={`${user.name} · ${user.role}`} color="default" size="small" />
-          <Button color="inherit" onClick={logout}>
-            Log out
-          </Button>
-        </Toolbar>
-      </AppBar>
+      <AppHeader />
 
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 2, sm: 4 } }}>
         <Stack spacing={3}>
           {loadError && <Alert severity="error">{loadError}</Alert>}
 
@@ -57,7 +68,7 @@ export default function Dashboard({ user }: Props) {
             </Box>
           ) : (
             <>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} component="section" aria-label="Summary">
                 {stats.map((stat) => (
                   <Paper key={stat.label} sx={{ p: 2.5, flex: 1 }}>
                     <Typography variant="body2" color="text.secondary">
@@ -70,17 +81,26 @@ export default function Dashboard({ user }: Props) {
                 ))}
               </Stack>
 
+              {isFreelancer ? (
+                <ProposalWriter onCreate={createFromProposal} />
+              ) : (
+                <ClientPortalAssistant clientName={user.name} projects={visibleProjects} invoices={visibleInvoices} />
+              )}
+
               <ProjectsPanel
-                projects={projects}
+                projects={visibleProjects}
                 canEdit={isFreelancer}
                 onSave={saveProject}
                 onDelete={removeProject}
               />
               <InvoicesPanel
-                invoices={invoices}
-                projects={projects}
-                canPay={user.role === 'client'}
+                invoices={visibleInvoices}
+                projects={visibleProjects}
+                role={user.role}
+                freelancerName={user.name}
                 onPay={payInvoice}
+                onIssue={issueInvoice}
+                now={now}
               />
             </>
           )}
